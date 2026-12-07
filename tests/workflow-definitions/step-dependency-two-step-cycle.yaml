@@ -1,0 +1,31 @@
+---
+kind: DataManagerWorkflow
+kind-version: "2025.2"
+name: step-dependency-two-step-cycle
+description: >-
+  A workflow with two steps that take a variable from each other.
+  TAG-level validation must reject it.
+
+steps:
+
+- name: step-a
+  specification:
+    collection: a
+    job: b
+    version: '1.0.0'
+  plumbing:
+  - variable: inputFile
+    from-step:
+      name: step-b
+      variable: outputFile
+
+- name: step-b
+  specification:
+    collection: a
+    job: b
+    version: '1.0.0'
+  plumbing:
+  - variable: inputFile
+    from-step:
+      name: step-a
+      variable: outputFile

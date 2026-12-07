@@ -148,7 +148,8 @@ the check probably belongs in `workflow_validator.py`. The DM calls the validato
 time a START message arrives the workflow is known to be runnable.
 
 - **CREATE** — schema only. Incomplete workflows are legal so users can save work in progress.
-- **TAG** — CREATE plus structural checks (e.g. no duplicate step names).
+- **TAG** — CREATE plus structural checks: no duplicate step names, no `from-step`
+  that names an unknown step, and no step dependency cycles.
 - **RUN** — TAG plus all workflow variables supplied and every step's Job known to the DM.
 
 ### Where logic belongs

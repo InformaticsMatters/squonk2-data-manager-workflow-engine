@@ -15,7 +15,8 @@ TAG.
     TAG level validation takes things a little further. In 'production' mode
     tagging is required prior to execution. TAG level validation ensures that a workflow
     _should_ run if it is run - for example variable names are all correctly defined
-    and there are no duplicates.
+    and there are no duplicates, every step a step depends on exists, and the step
+    dependencies do not form a cycle.
 
     RUN level extends TAG level validation by ensuring, for example, all the
     workflow variables are defined.
@@ -50,6 +51,8 @@ from .decoder import (
     get_step_names,
     get_step_specification,
     get_steps,
+    get_steps_in_dependency_cycles,
+    get_unknown_step_dependencies,
     get_workflow_variable_names,
     validate_schema,
 )
@@ -140,6 +143,31 @@ class WorkflowValidator:
             return ValidationResult(
                 error_num=2,
                 error_msg=[f"Duplicate step names found: {', '.join(duplicate_names)}"],
+            )
+
+        # Every step a step depends on (its 'from-step' plumbing) must exist...
+        unknown_dependencies: dict[str, set[str]] = get_unknown_step_dependencies(
+            workflow_definition
+        )
+        if unknown_dependencies:
+            return ValidationResult(
+                error_num=3,
+                error_msg=[
+                    f"Step '{step_name}' depends on unknown step '{unknown_name}'"
+                    for step_name, unknown_names in unknown_dependencies.items()
+                    for unknown_name in sorted(unknown_names)
+                ],
+            )
+
+        # ...and the dependencies must not form a cycle,
+        # because no step in a cycle can ever run.
+        if cycle_step_names := get_steps_in_dependency_cycles(workflow_definition):
+            return ValidationResult(
+                error_num=4,
+                error_msg=[
+                    "Steps in a dependency cycle:"
+                    f" {', '.join(sorted(cycle_step_names))}"
+                ],
             )
 
         return _VALIDATION_SUCCESS

@@ -209,3 +209,90 @@ def test_get_step_dependencies_when_step_has_no_plumbing():
 
     # Assert
     assert dependencies == set()
+
+
+def _load_workflow(basename: str) -> dict[str, Any]:
+    filename: str = os.path.join(
+        os.path.dirname(__file__), "workflow-definitions", f"{basename}.yaml"
+    )
+    with open(filename, "r", encoding="utf8") as w_file:
+        workflow: dict[str, Any] = yaml.safe_load(w_file)
+    assert workflow
+    return workflow
+
+
+def test_get_unknown_step_dependencies_when_there_are_none():
+    # Arrange
+    workflow = _load_workflow("simple-python-molprops")
+
+    # Act
+    unknown = decoder.get_unknown_step_dependencies(workflow)
+
+    # Assert
+    assert unknown == {}
+
+
+def test_get_unknown_step_dependencies_when_there_is_one():
+    # Arrange
+    workflow = _load_workflow("unknown-step-dependency")
+
+    # Act
+    unknown = decoder.get_unknown_step_dependencies(workflow)
+
+    # Assert
+    assert unknown == {"step-2": {"no-such-step"}}
+
+
+def test_get_steps_in_dependency_cycles_when_there_are_none():
+    # Arrange
+    workflow = _load_workflow("example-diamond")
+
+    # Act
+    steps = decoder.get_steps_in_dependency_cycles(workflow)
+
+    # Assert
+    assert steps == set()
+
+
+def test_get_steps_in_dependency_cycles_for_self_dependency():
+    # Arrange
+    workflow = _load_workflow("step-dependency-self-cycle")
+
+    # Act
+    steps = decoder.get_steps_in_dependency_cycles(workflow)
+
+    # Assert
+    assert steps == {"step-1"}
+
+
+def test_get_steps_in_dependency_cycles_for_two_step_cycle():
+    # Arrange
+    workflow = _load_workflow("step-dependency-two-step-cycle")
+
+    # Act
+    steps = decoder.get_steps_in_dependency_cycles(workflow)
+
+    # Assert
+    assert steps == {"step-a", "step-b"}
+
+
+def test_get_steps_in_dependency_cycles_for_long_cycle_excludes_other_steps():
+    # Arrange
+    workflow = _load_workflow("step-dependency-long-cycle")
+
+    # Act
+    steps = decoder.get_steps_in_dependency_cycles(workflow)
+
+    # Assert
+    assert steps == {"step-a", "step-b", "step-c"}
+
+
+def test_get_steps_in_dependency_cycles_ignores_unknown_steps():
+    # Arrange
+    workflow = _load_workflow("unknown-step-dependency")
+
+    # Act
+    steps = decoder.get_steps_in_dependency_cycles(workflow)
+
+    # Assert
+    assert steps == set()

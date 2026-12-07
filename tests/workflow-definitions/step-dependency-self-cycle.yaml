@@ -1,0 +1,20 @@
+---
+kind: DataManagerWorkflow
+kind-version: "2025.2"
+name: step-dependency-self-cycle
+description: >-
+  A workflow with a step that takes a variable from itself.
+  TAG-level validation must reject it.
+
+steps:
+
+- name: step-1
+  specification:
+    collection: a
+    job: b
+    version: '1.0.0'
+  plumbing:
+  - variable: inputFile
+    from-step:
+      name: step-1
+      variable: outputFile

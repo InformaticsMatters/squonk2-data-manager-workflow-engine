@@ -1,0 +1,65 @@
+---
+kind: DataManagerWorkflow
+kind-version: "2025.2"
+name: step-dependency-long-cycle
+description: >-
+  A workflow with a cycle of three steps (step-a, step-b and step-c).
+  The step "start" runs before the cycle and the step "end" depends on the cycle,
+  but neither step is part of the cycle.
+  TAG-level validation must reject it, and name only the steps in the cycle.
+
+steps:
+
+- name: start
+  specification:
+    collection: a
+    job: b
+    version: '1.0.0'
+
+- name: step-a
+  specification:
+    collection: a
+    job: b
+    version: '1.0.0'
+  plumbing:
+  - variable: inputFile
+    from-step:
+      name: start
+      variable: outputFile
+  - variable: otherFile
+    from-step:
+      name: step-c
+      variable: outputFile
+
+- name: step-b
+  specification:
+    collection: a
+    job: b
+    version: '1.0.0'
+  plumbing:
+  - variable: inputFile
+    from-step:
+      name: step-a
+      variable: outputFile
+
+- name: step-c
+  specification:
+    collection: a
+    job: b
+    version: '1.0.0'
+  plumbing:
+  - variable: inputFile
+    from-step:
+      name: step-b
+      variable: outputFile
+
+- name: end
+  specification:
+    collection: a
+    job: b
+    version: '1.0.0'
+  plumbing:
+  - variable: inputFile
+    from-step:
+      name: step-c
+      variable: outputFile
