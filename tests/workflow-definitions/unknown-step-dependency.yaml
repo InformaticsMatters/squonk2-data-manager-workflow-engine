@@ -1,0 +1,26 @@
+---
+kind: DataManagerWorkflow
+kind-version: "2025.2"
+name: unknown-step-dependency
+description: >-
+  A workflow with a step that takes a variable from a step that does not exist.
+  TAG-level validation must reject it.
+
+steps:
+
+- name: step-1
+  specification:
+    collection: a
+    job: b
+    version: '1.0.0'
+
+- name: step-2
+  specification:
+    collection: a
+    job: b
+    version: '1.0.0'
+  plumbing:
+  - variable: inputFile
+    from-step:
+      name: no-such-step
+      variable: outputFile

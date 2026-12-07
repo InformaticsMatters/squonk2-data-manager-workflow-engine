@@ -193,3 +193,89 @@ def test_validate_simple_python_molprops_with_options(wapi):
     # Assert
     assert error.error_num == 0
     assert error.error_msg is None
+
+
+def _validate_tag_level(wapi_adapter, basename: str):
+    workflow_filename: str = os.path.join(
+        os.path.dirname(__file__), "workflow-definitions", f"{basename}.yaml"
+    )
+    with open(workflow_filename, "r", encoding="utf8") as workflow_file:
+        workflow: dict[str, Any] = yaml.load(workflow_file, Loader=yaml.FullLoader)
+    assert workflow
+    return WorkflowValidator.validate(
+        level=ValidationLevel.TAG,
+        workflow_definition=workflow,
+        wapi_adapter=wapi_adapter,
+    )
+
+
+def test_validate_example_diamond(wapi):
+    # Arrange
+    wapi_adapter = wapi
+
+    # Act
+    error = _validate_tag_level(wapi_adapter, "example-diamond")
+
+    # Assert
+    assert error.error_num == 0
+    assert error.error_msg is None
+
+
+def test_validate_unknown_step_dependency(wapi):
+    # Arrange
+    wapi_adapter = wapi
+
+    # Act
+    error = _validate_tag_level(wapi_adapter, "unknown-step-dependency")
+
+    # Assert
+    assert error.error_num == 3
+    assert error.error_msg == ["Step 'step-2' depends on unknown step 'no-such-step'"]
+
+
+def test_validate_example_unsatisfiable_step(wapi):
+    # Arrange
+    wapi_adapter = wapi
+
+    # Act
+    error = _validate_tag_level(wapi_adapter, "example-unsatisfiable-step")
+
+    # Assert
+    assert error.error_num == 3
+    assert error.error_msg == ["Step 'consumer' depends on unknown step 'no-such-step'"]
+
+
+def test_validate_step_dependency_self_cycle(wapi):
+    # Arrange
+    wapi_adapter = wapi
+
+    # Act
+    error = _validate_tag_level(wapi_adapter, "step-dependency-self-cycle")
+
+    # Assert
+    assert error.error_num == 4
+    assert error.error_msg == ["Steps in a dependency cycle: step-1"]
+
+
+def test_validate_step_dependency_two_step_cycle(wapi):
+    # Arrange
+    wapi_adapter = wapi
+
+    # Act
+    error = _validate_tag_level(wapi_adapter, "step-dependency-two-step-cycle")
+
+    # Assert
+    assert error.error_num == 4
+    assert error.error_msg == ["Steps in a dependency cycle: step-a, step-b"]
+
+
+def test_validate_step_dependency_long_cycle(wapi):
+    # Arrange
+    wapi_adapter = wapi
+
+    # Act
+    error = _validate_tag_level(wapi_adapter, "step-dependency-long-cycle")
+
+    # Assert
+    assert error.error_num == 4
+    assert error.error_msg == ["Steps in a dependency cycle: step-a, step-b, step-c"]

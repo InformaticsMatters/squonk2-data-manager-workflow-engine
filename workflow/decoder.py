@@ -179,6 +179,49 @@ def get_step_dependencies(*, step_definition: dict[str, Any]) -> set[str]:
     return set(get_step_prior_step_connections(step_definition=step_definition))
 
 
+def get_unknown_step_dependencies(definition: dict[str, Any]) -> dict[str, set[str]]:
+    """Given a Workflow definition this function returns the dependencies
+    that name a step that is not in the workflow. The response is a dictionary,
+    indexed by the name of the step that has the dependencies, of the unknown
+    step names. A step with no unknown dependencies is not in the dictionary."""
+    step_names: set[str] = set(get_step_names(definition))
+    unknown: dict[str, set[str]] = {}
+    for step in get_steps(definition):
+        if missing := get_step_dependencies(step_definition=step) - step_names:
+            unknown[step["name"]] = missing
+    return unknown
+
+
+def get_steps_in_dependency_cycles(definition: dict[str, Any]) -> set[str]:
+    """Given a Workflow definition this function returns the names of the steps
+    that are in a dependency cycle. A step is in a cycle when it depends on itself,
+    directly or through other steps. No step in a cycle can ever run.
+
+    A step that depends on a cycle, but is not part of it, is not returned.
+    Dependencies on unknown steps are ignored
+    (see 'get_unknown_step_dependencies()')."""
+    dependencies: dict[str, set[str]] = {
+        step["name"]: get_step_dependencies(step_definition=step)
+        for step in get_steps(definition)
+    }
+
+    def depends_on_itself(step_name: str) -> bool:
+        # Walk every step that 'step_name' depends on (directly or indirectly)
+        # and see if we arrive back at 'step_name'.
+        visited: set[str] = set()
+        to_visit: list[str] = list(dependencies[step_name])
+        while to_visit:
+            name: str = to_visit.pop()
+            if name == step_name:
+                return True
+            if name not in visited and name in dependencies:
+                visited.add(name)
+                to_visit.extend(dependencies[name])
+        return False
+
+    return {step_name for step_name in dependencies if depends_on_itself(step_name)}
+
+
 def get_step_prior_step_connections(
     *, step_definition: dict[str, Any]
 ) -> dict[str, list[Connector]]:

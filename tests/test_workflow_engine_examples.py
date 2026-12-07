@@ -113,7 +113,12 @@ def assert_each_step_launched_once(da, r_wfid) -> None:
 
 
 def start_workflow(
-    md, da, workflow_file_name: str, variables: dict[str, Any] | None = None
+    md,
+    da,
+    workflow_file_name: str,
+    variables: dict[str, Any] | None = None,
+    *,
+    validate: bool = True,
 ) -> str:
     """A convenience function to handle all the 'START' logic for a workflow.
     It is given the message dispatcher, data adapter, and the base-name of the
@@ -122,7 +127,10 @@ def start_workflow(
 
     It loads the workflow definition into the API adapter, creates a running workflow
     from it and then sends a 'START' message which should cause the workflow engine to
-    start the workflow."""
+    start the workflow.
+
+    Set 'validate' to False only to simulate a definition that the validator
+    would reject, to check what the engine does if one ever reaches it."""
 
     # To start a workflow we need to:
     # 1. Load and create a Workflow Definition
@@ -140,14 +148,15 @@ def start_workflow(
     wf_response = da.create_workflow(workflow_definition=wf_definition)
     print(f"Created workflow definition {wf_response}")
     # 2.
-    vr_result: ValidationResult = WorkflowValidator.validate(
-        workflow_definition=wf_definition,
-        wapi_adapter=da,
-        variables=variables,
-        level=ValidationLevel.RUN,
-    )
-    print("vr_result", vr_result)
-    assert vr_result.error_num == 0
+    if validate:
+        vr_result: ValidationResult = WorkflowValidator.validate(
+            workflow_definition=wf_definition,
+            wapi_adapter=da,
+            variables=variables,
+            level=ValidationLevel.RUN,
+        )
+        print("vr_result", vr_result)
+        assert vr_result.error_num == 0
     # 3.
     response = da.create_running_workflow(
         user_id="dlister",
@@ -372,7 +381,9 @@ def test_workflow_engine_example_unsatisfiable_step(basic_engine):
     md, da = basic_engine
 
     # Act
-    r_wfid = start_workflow(md, da, "example-unsatisfiable-step", {})
+    # The validator rejects this definition (an unknown 'from-step'),
+    # so we skip validation to simulate one that reaches the engine.
+    r_wfid = start_workflow(md, da, "example-unsatisfiable-step", {}, validate=False)
 
     # Assert
     wait_for_workflow(da, r_wfid, expect_success=False)
